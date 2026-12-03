@@ -38,7 +38,7 @@ service cloud.firestore {
           && request.resource.data.by == request.auth.uid
           && request.resource.data.timestamp == request.time;
         allow update: if false;
-        allow delete: if signedIn() && validEventId(eventId) && isOwner(eventId);
+        allow delete: if signedIn() && validEventId(eventId) && (resource.data.by == request.auth.uid || isOwner(eventId));
       }
     }
   }

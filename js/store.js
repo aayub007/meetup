@@ -25,6 +25,9 @@ function demoStore() {
     async deleteEvent(eventId) {
       const data = read(); delete data[eventId]; write(data);
     },
+    async deletePlace(eventId, placeId) {
+      const data = read(); if (data[eventId]) { delete data[eventId].places[placeId]; write(data); }
+    },
     async savePerson(eventId, person) {
       const data = read(); if (!data[eventId]) throw new Error('Event not found.');
       data[eventId].people[uid] = person; write(data);
@@ -82,6 +85,7 @@ async function cloudStore() {
       }
       await db.deleteDoc(eventRef);
     },
+    async deletePlace(eventId, placeId) { await db.deleteDoc(db.doc(firestore, 'events', eventId, 'places', placeId)); },
     async savePerson(eventId, person) { await db.setDoc(db.doc(firestore, 'events', eventId, 'people', uid), person); },
     async addPlace(eventId, name, why) { await db.addDoc(db.collection(firestore, 'events', eventId, 'places'), { name, why, by: uid, timestamp: db.serverTimestamp() }); }
   };
