@@ -1,9 +1,8 @@
-// Replace these values with the web app configuration from your Firebase project.
 export const firebaseConfig = {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-  projectId: "YOUR_PROJECT_ID",
-  appId: "YOUR_APP_ID"
+  apiKey: "AIzaSyCJ00QLn04EpyAlDr-hXokdoJXrMK_43Gc",
+  authDomain: "meetup-2f982.firebaseapp.com",
+  projectId: "meetup-2f982",
+  appId: "1:234563118047:web:22e3fc91bdb2a04d909a6a"
 };
 
 export const isFirebaseConfigured = Object.values(firebaseConfig).every(value => typeof value === "string" && value.trim() && !value.includes("YOUR_"));
