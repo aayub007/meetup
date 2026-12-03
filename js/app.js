@@ -37,6 +37,7 @@ function encodeSlots(slots) {
 }
 function errorPage(title, detail) { app.replaceChildren(); const box = el('section', 'empty-page'); box.append(el('div', 'eyebrow', 'Gather'), el('h1', '', title), el('p', '', detail)); const link = el('a', 'button', 'Back to home'); link.href = './'; box.append(link); app.append(box); }
 function remember(eventId, title) { try { const recent = JSON.parse(localStorage.getItem('gather-recent') || '[]').filter(item => item.id !== eventId); recent.unshift({ id: eventId, title }); localStorage.setItem('gather-recent', JSON.stringify(recent.slice(0, 8))); } catch { /* Recent events are optional when storage is unavailable. */ } }
+function forget(eventId) { try { const recent = JSON.parse(localStorage.getItem('gather-recent') || '[]').filter(item => item.id !== eventId); localStorage.setItem('gather-recent', JSON.stringify(recent)); } catch { /* Recent events are optional. */ } }
 function eventLink(id) { const url = new URL(location.href); url.search = ''; url.hash = ''; url.searchParams.set('e', id); return url.href; }
 
 let store;
@@ -79,7 +80,18 @@ function showEvent(eventId) {
     built = true; app.replaceChildren();
     const top = el('section', 'event-top'), title = el('div'); const back = el('a', 'back-link', '← All events'); back.href = './'; title.append(back, el('h1', '', data.event.title));
     const actions = el('div', 'event-actions'), address = el('span', 'share-address', eventLink(eventId)), copy = button('Copy link', 'button secondary'); address.title = eventLink(eventId);
-    copy.addEventListener('click', async () => { try { await navigator.clipboard.writeText(eventLink(eventId)); toast('Link copied'); } catch { toast('Could not copy the link. Copy it from your address bar.'); } }); actions.append(address, copy); top.append(title, actions); app.append(top);
+    copy.addEventListener('click', async () => { try { await navigator.clipboard.writeText(eventLink(eventId)); toast('Link copied'); } catch { toast('Could not copy the link. Copy it from your address bar.'); } }); actions.append(address, copy);
+    if (data.event.owner && data.event.owner === store.uid) {
+      const remove = button('Delete event', 'button secondary'); remove.style.color = '#9b2c2c';
+      remove.addEventListener('click', async () => {
+        if (!confirm('Delete this event for everyone? This cannot be undone.')) return;
+        remove.disabled = true;
+        try { if (unsubscribe) unsubscribe(); await store.deleteEvent(eventId); forget(eventId); location.href = './'; }
+        catch (error) { console.error(error); toast('Could not delete the event. Please try again.'); remove.disabled = false; location.reload(); }
+      });
+      actions.append(remove);
+    }
+    top.append(title, actions); app.append(top);
     results = el('section', 'panel result-panel'); results.setAttribute('aria-live', 'polite'); results.setAttribute('aria-atomic', 'true'); app.append(results);
     const availability = el('section', 'panel main-section'); const availabilityTitle = el('div', 'section-title'), availabilityHeading = heading('STEP 1', 'Find a time'); availabilityHeading.append(el('p', '', 'Add your name, then select the times that work for you.')); availabilityTitle.append(availabilityHeading); availability.append(availabilityTitle);
     const identity = el('form', 'identity-row'), identityField = el('div', 'identity-field'); nameField = input('your-name', 'Enter your name', 20, true); nameField.autocomplete = 'name'; identityField.append(label('Your name', nameField.id), nameField); const nameButton = button('Save name'); nameButton.type = 'submit'; nameStatus = el('span', 'identity-status'); identity.append(identityField, nameButton, nameStatus);

@@ -15,12 +15,15 @@ function demoStore() {
     mode: 'demo', uid,
     async createEvent(title, startDate) {
       const eventId = id(), data = read();
-      data[eventId] = { event: { title, startDate }, people: {}, places: {} };
+      data[eventId] = { event: { title, startDate, owner: uid }, people: {}, places: {} };
       write(data); return eventId;
     },
     subscribe(eventId, onData, onError) {
       const emit = () => { try { const item = read()[eventId]; onData(item ? { event: item.event, people: Object.entries(item.people).map(([uid, person]) => ({ uid, ...person })), places: Object.entries(item.places).map(([id, place]) => ({ id, ...place })) } : null); } catch (error) { onError(error); } };
       listeners.add(emit); emit(); return () => listeners.delete(emit);
+    },
+    async deleteEvent(eventId) {
+      const data = read(); delete data[eventId]; write(data);
     },
     async savePerson(eventId, person) {
       const data = read(); if (!data[eventId]) throw new Error('Event not found.');
@@ -49,7 +52,7 @@ async function cloudStore() {
     mode: 'cloud', uid,
     async createEvent(title, startDate) {
       const eventId = id();
-      await db.setDoc(db.doc(firestore, 'events', eventId), { title, startDate });
+      await db.setDoc(db.doc(firestore, 'events', eventId), { title, startDate, owner: uid });
       return eventId;
     },
     subscribe(eventId, onData, onError) {
@@ -67,6 +70,17 @@ async function cloudStore() {
         emit();
       }, onError));
       return () => unsubscribers.forEach(unsubscribe => unsubscribe());
+    },
+    async deleteEvent(eventId) {
+      const eventRef = db.doc(firestore, 'events', eventId);
+      const [people, places] = await Promise.all([db.getDocs(db.collection(eventRef, 'people')), db.getDocs(db.collection(eventRef, 'places'))]);
+      const refs = [...people.docs, ...places.docs].map(doc => doc.ref);
+      for (let i = 0; i < refs.length; i += 400) {
+        const batch = db.writeBatch(firestore);
+        refs.slice(i, i + 400).forEach(ref => batch.delete(ref));
+        await batch.commit();
+      }
+      await db.deleteDoc(eventRef);
     },
     async savePerson(eventId, person) { await db.setDoc(db.doc(firestore, 'events', eventId, 'people', uid), person); },
     async addPlace(eventId, name, why) { await db.addDoc(db.collection(firestore, 'events', eventId, 'places'), { name, why, by: uid, timestamp: db.serverTimestamp() }); }

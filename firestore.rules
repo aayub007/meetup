@@ -10,20 +10,23 @@ service cloud.firestore {
         && data.slots is list && data.slots.size() <= 400
         && data.picks is list && data.picks.size() <= 50;
     }
+    function isOwner(eventId) { return get(/databases/$(database)/documents/events/$(eventId)).data.get('owner', null) == request.auth.uid; }
     match /events/{eventId} {
       allow get: if signedIn() && validEventId(eventId);
       allow list: if false;
       allow create: if signedIn() && validEventId(eventId)
-        && request.resource.data.keys().hasOnly(['title', 'startDate'])
-        && request.resource.data.keys().hasAll(['title', 'startDate'])
+        && request.resource.data.keys().hasOnly(['title', 'startDate', 'owner'])
+        && request.resource.data.keys().hasAll(['title', 'startDate', 'owner'])
+        && request.resource.data.owner == request.auth.uid
         && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 80
         && request.resource.data.startDate is string && request.resource.data.startDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if signedIn() && resource.data.get('owner', null) == request.auth.uid;
       match /people/{uid} {
         allow read: if signedIn() && validEventId(eventId) && exists(/databases/$(database)/documents/events/$(eventId));
         allow create, update: if signedIn() && request.auth.uid == uid && validEventId(eventId)
           && exists(/databases/$(database)/documents/events/$(eventId)) && validPerson(request.resource.data);
-        allow delete: if false;
+        allow delete: if signedIn() && validEventId(eventId) && isOwner(eventId);
       }
       match /places/{placeId} {
         allow read: if signedIn() && validEventId(eventId) && exists(/databases/$(database)/documents/events/$(eventId));
@@ -34,7 +37,8 @@ service cloud.firestore {
           && request.resource.data.why is string && request.resource.data.why.size() <= 120
           && request.resource.data.by == request.auth.uid
           && request.resource.data.timestamp == request.time;
-        allow update, delete: if false;
+        allow update: if false;
+        allow delete: if signedIn() && validEventId(eventId) && isOwner(eventId);
       }
     }
   }
